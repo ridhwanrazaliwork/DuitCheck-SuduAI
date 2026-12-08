@@ -1,0 +1,178 @@
+# DuitCheck
+
+A Malaysian personal-finance **research agent**. Give it a topic; it plans, pulls
+official data, does the maths deterministically, and writes a short cited brief.
+Conversation state persists across turns, and a failed dataset fetch is retried
+with a fallback instead of crashing.
+
+Built for the AI-engineer pre-task assignment.
+
+## What it does
+
+- **Research topic in, brief out** - planner -> fetch -> calculate -> respond.
+- **6 tools** over keyless public data: BNM CSV, data.gov.my prices, a loan
+  calculator, CAGR, a page reader, and BM25 retrieval over local notes.
+- **State across turns** - "what if I only held it 2 years?" reuses the previous
+  gold/FD context.
+- **Real sources** - the code appends the Sources block, so citations are never
+  invented by the model.
+- **Graceful failure** - a bad dataset id 404s, the graph retries with a
+  fallback, then reports honestly if it still fails.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    START([START]) --> planner
+
+    planner -->|"route_after_planner: tools planned"| fetch_data
+    planner -->|"no tools, needs calc"| calculate
+    planner -->|"nothing to do"| respond
+
+    fetch_data -->|"route_after_fetch: error and retry < 2"| fetch_data
+    fetch_data -->|"needs_calc or CPI"| calculate
+    fetch_data -->|"no calc"| respond
+
+    calculate -->|"route_after_calc: error and retry < 2"| calculate
+    calculate -->|"ok"| respond
+
+    respond --> END([END])
+```
+
+| Node | Job | LLM? |
+| :--- | :--- | :--- |
+| `planner` | intent + tool calls + params | yes |
+| `fetch_data` | run the data/retrieval tools | no |
+| `calculate` | loan maths, CAGR, CPI YoY, shares | no |
+| `respond` | write the brief, append real sources | yes |
+
+See `docs/architecture.mmd` for the annotated version and
+`docs/architecture_raw.mmd` for the LangGraph-generated one.
+
+## Requirements
+
+Python 3.10+ and the packages in `requirements.txt`. Notebooks 01 and 02 use
+only the standard library.
+
+## Setup
+
+```bash
+cd sudu_ai
+python3 -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+Fill three values in `.env` (Microsoft Foundry / OpenAI-compatible v1 surface):
+
+```env
+AZURE_OPENAI_API_KEY=...
+AZURE_OPENAI_BASE_URL=https://<resource>.services.ai.azure.com/openai/v1
+AZURE_OPENAI_CHAT_DEPLOYMENT_NAME=gpt-5-mini
+```
+
+Then check the endpoint, key, and deployment in one shot:
+
+```bash
+python3 smoke_llm.py
+```
+
+It should print `OK - endpoint, key and deployment all work.`
+
+## Run
+
+CLI (one question):
+
+```bash
+python3 -m duitcheck.graph "Compare gold returns with a 12-month fixed deposit."
+```
+
+Streamlit demo:
+
+```bash
+python3 -m streamlit run app.py
+```
+
+Three tabs: **Chat** (plan + answer), **Dashboard** (the same data, charted),
+**Trace** (tools, latency, errors, sources, checkpoint stats).
+
+Notebooks (already executed, outputs included):
+
+```bash
+cd notebooks
+python3 -m nbconvert --to notebook --execute --inplace 01_problem_and_sources.ipynb
+python3 -m nbconvert --to notebook --execute --inplace 02_tools.ipynb
+python3 -m nbconvert --to notebook --execute --inplace 03_graph.ipynb
+```
+
+## Data
+
+| Source | Dataset | Used for |
+| :--- | :--- | :--- |
+| BNM | `opr_decisions` | OPR history |
+| BNM | `interest_rates_monthly` | base rate, BLR, FD, savings |
+| BNM | `kijang_emas_daily` | gold vs FD |
+| BNM | `household_loans_purpose_monthly` | debt composition |
+| data.gov.my | `cpi_headline` | inflation |
+| data.gov.my | `fuelprice` | fuel prices |
+
+All are keyless CSV/JSON downloads. The BNM token API is left as an explicit
+future stub (`get_bnm_dataset(..., source="api")`) and is not required.
+
+The trust rule: **retrieved != assumed**. Every retrieved number carries a
+dataset id and as-of date; every assumed number (e.g. a mortgage spread) is
+labelled `ASSUMPTION`.
+
+## Project layout
+
+```
+sudu_ai/
+  duitcheck/
+    config.py      paths + env
+    tools.py       6 tools, registry, dispatch
+    llm.py         Foundry client
+    state.py       graph state + planner schema
+    graph.py       4 nodes, 3 conditional edges, SQLite checkpointer
+  notebooks/
+    01_problem_and_sources.ipynb
+    02_tools.ipynb
+    03_graph.ipynb
+  knowledge/       12 markdown notes for BM25
+  app.py           Streamlit UI
+  smoke_llm.py     one-call credential check
+  requirements.txt
+  docs/
+    architecture.mmd / architecture_raw.mmd
+    WRITEUP.md
+```
+
+## The error case
+
+`base_rate` is not a BNM dataset id - the series lives inside
+`interest_rates_monthly`. A user (or the planner) can ask for it anyway. The
+fetch returns `404`, `route_after_fetch` sends the graph back to `fetch_data`,
+and a fallback map swaps in `interest_rates_monthly`. The answer still quotes
+the real 3.46% and says the direct fetch failed.
+
+## Mapping to the brief
+
+| Requirement | Where |
+| :--- | :--- |
+| research topic in | Chat input / `duitcheck.graph` CLI |
+| >= 2 tools | 6 tools in `duitcheck/tools.py` |
+| conversation state across turns | `messages` + `params` on one thread |
+| sources | appended `5. Sources` block |
+| LangGraph >= 3 nodes | 4 nodes |
+| conditional edges | 3 (`route_after_*`) |
+| state | `DuitState` TypedDict |
+| error case handled | 404 retry + fallback, plus 6 tool-level error cases in notebook 02 |
+| persistence | `SqliteSaver`, proven across a process restart |
+| Python | yes, stdlib + LangGraph |
+| simple tool calling | name -> function registry + JSON schemas |
+
+## Limitations
+
+- The mortgage **spread** is an assumption, labelled as such.
+- No household debt-service-ratio dataset exists; the external DSR is not used
+  as a household metric.
+- Gold is a nominal price series; it ignores storage, spreads, and tax.
+- Data update cadence differs by dataset (some monthly, some daily).

@@ -1,0 +1,13 @@
+# DuitCheck runtime dependencies.
+# Notebooks 01 and 02 use only the standard library; these are for the graph,
+# the app, and the examples.
+
+langgraph>=0.2
+langgraph-checkpoint-sqlite>=2.0
+langchain-openai>=0.2
+langchain-core>=0.3
+pydantic>=2.0
+python-dotenv>=1.0
+pandas>=2.0
+plotly>=5.20
+streamlit>=1.36

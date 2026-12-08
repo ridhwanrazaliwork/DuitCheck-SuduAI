@@ -1,0 +1,20 @@
+%% DuitCheck - LangGraph
+%% Hand-annotated: the generated diagram drops edge labels.
+flowchart TD
+    START([START]) --> planner
+
+    planner -->|"route_after_planner<br/>tools planned"| fetch_data
+    planner -->|"no tools, needs calc"| calculate
+    planner -->|"nothing to do"| respond
+
+    fetch_data -->|"route_after_fetch<br/>error and retry < 2"| fetch_data
+    fetch_data -->|"needs_calc or CPI"| calculate
+    fetch_data -->|"no calc"| respond
+
+    calculate -->|"route_after_calc<br/>error and retry < 2"| calculate
+    calculate -->|"ok"| respond
+
+    respond --> END([END])
+
+    classDef node fill:#eef,stroke:#447,stroke-width:1px;
+    class planner,fetch_data,calculate,respond node;

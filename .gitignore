@@ -1,0 +1,24 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# notebooks
+.ipynb_checkpoints/
+
+# downloaded data and local state
+data/cache/
+data/logs/
+data/*.sqlite
+data/*.sqlite-*
+
+# streamlit
+.streamlit/
+*.log
+
+# os
+.DS_Store
