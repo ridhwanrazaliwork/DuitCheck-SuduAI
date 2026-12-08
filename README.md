@@ -176,3 +176,4 @@ the real 3.46% and says the direct fetch failed.
   as a household metric.
 - Gold is a nominal price series; it ignores storage, spreads, and tax.
 - Data update cadence differs by dataset (some monthly, some daily).
+# DuitCheck-SuduAI
