@@ -7,6 +7,16 @@ with a fallback instead of crashing.
 
 Built for the AI-engineer pre-task assignment.
 
+## Demo
+
+Video: _link TBD_ (`docs/DEMO.md` has the shot list). Three turns in one thread:
+
+1. `Compare gold returns with a 12-month fixed deposit.`
+2. `What if I only held the gold for 2 years?`
+3. `Try the BNM dataset base_rate and tell me the base rate.`
+
+The third deliberately triggers a 404, which the graph retries with a fallback.
+
 ## What it does
 
 - **Research topic in, brief out** - planner -> fetch -> calculate -> respond.
@@ -176,4 +186,17 @@ the real 3.46% and says the direct fetch failed.
   as a household metric.
 - Gold is a nominal price series; it ignores storage, spreads, and tax.
 - Data update cadence differs by dataset (some monthly, some daily).
+
+## Submission checklist
+
+- [x] Research topic in, cited brief out
+- [x] 6 tools (2+ required)
+- [x] 4 nodes, 3 conditional edges, typed state
+- [x] State across turns
+- [x] SQLite persistence, proven across a process restart
+- [x] Real 404 handled with a retry + fallback
+- [x] Sources on every answer
+- [x] `requirements.txt`, README, write-up (`docs/WRITEUP.md`)
+- [ ] Demo video recorded and linked above
+- [ ] Pushed to GitHub
 # DuitCheck-SuduAI

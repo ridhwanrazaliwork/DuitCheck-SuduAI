@@ -21,6 +21,7 @@ Persistence
 
 import inspect
 import json
+import re
 import sqlite3
 from datetime import date
 
@@ -99,8 +100,9 @@ Write a short brief with exactly these four numbered headings, in order:
 3. Computation
 4. Trade-off / caveat
 
-Write the content under each heading. Do NOT repeat or paraphrase these
-instructions; the headings above are all the user sees.
+Put each heading on its own line, followed by a blank line, then the content.
+Do NOT repeat or paraphrase these instructions; the headings above are all the
+user sees.
 
 Rules:
 - Restate the question in one line under heading 1.
@@ -548,6 +550,24 @@ def _collect_sources(state):
     return out
 
 
+BRIEF_HEADINGS = [
+    "1. Question",
+    "2. What the data says",
+    "3. Computation",
+    "4. Trade-off / caveat",
+]
+
+
+def _format_brief(text):
+    """Force each heading onto its own line with a blank line after it."""
+    text = text.strip()
+    for heading in BRIEF_HEADINGS:
+        h = re.escape(heading)
+        text = re.sub(rf"\n*{h}", f"\n\n{heading}", text)      # blank line before
+        text = re.sub(rf"{h}[ \t]*\n*", f"{heading}\n\n", text)  # blank line after
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
 def _format_sources(sources):
     lines = []
     for s in sources:
@@ -580,7 +600,9 @@ def respond(state):
     llm = get_llm()
     evidence = _evidence(state)
     user = f"Question: {state['question']}\n\nEvidence:\n{evidence}"
-    body = llm.invoke([("system", RESPOND_SYSTEM), ("user", user)]).content.strip()
+    body = _format_brief(
+        llm.invoke([("system", RESPOND_SYSTEM), ("user", user)]).content.strip()
+    )
 
     sources = _collect_sources(state)
     answer = f"{body}\n\n**5. Sources**\n{_format_sources(sources)}"
