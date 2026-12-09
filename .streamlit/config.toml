@@ -1,0 +1,37 @@
+# DuitCheck theme - "Hyrule": parchment, forest, and Triforce gold.
+# Streamlit reads this on start; both light and dark variants are defined,
+# so the built-in appearance toggle still works.
+
+[theme]
+baseRadius = "0.5rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.light]
+primaryColor = "#2F6B3C"
+backgroundColor = "#F7F1DE"
+secondaryBackgroundColor = "#EFE7CE"
+textColor = "#1E2A1F"
+linkColor = "#2F6B3C"
+codeBackgroundColor = "#EFE7CE"
+borderColor = "#D8CBA6"
+chartCategoricalColors = [
+    "#2F6B3C", "#B8860B", "#4E7A4E", "#8C6D1F", "#6B8F5E", "#A0522D",
+]
+
+[theme.dark]
+primaryColor = "#D4AF37"
+backgroundColor = "#0D1712"
+secondaryBackgroundColor = "#16241B"
+textColor = "#EFE7CE"
+linkColor = "#E7C75B"
+codeBackgroundColor = "#101C15"
+borderColor = "#2C4433"
+chartCategoricalColors = [
+    "#D4AF37", "#4E9A5F", "#B87333", "#8FBF9F", "#E7C75B", "#6C8F5A",
+]
+
+[theme.sidebar]
+backgroundColor = "#101C15"
+secondaryBackgroundColor = "#16241B"
+textColor = "#EFE7CE"

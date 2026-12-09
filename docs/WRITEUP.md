@@ -10,7 +10,10 @@ Bank Negara Malaysia (BNM) Open Data and data.gov.my.
 Scope is deliberately narrow: personal finance, Malaysian data, cited answers.
 It is not a licensed adviser and does not predict rates. The output is a short
 brief: question, what the data says, the computation, the trade-off, an ELI5
-summary, and sources.
+summary, and sources. The UI renders the brief with a LaTeX display block for
+the maths, bold headline figures, a coloured pp gap, and an assumption badge,
+defines the short forms the answer used, and plots the returned numbers as a
+small chart next to the text.
 
 ## 2. Architecture
 
@@ -47,6 +50,8 @@ owns all arithmetic, so the model can never invent an instalment or a CAGR.
 | Deterministic maths | Let the LLM calculate | A wrong number is worse than a slow one. |
 | GPT-5-mini on Foundry v1 | gpt-4o-mini | `gpt-4o-mini` is deprecated; GPT-5-mini is GA and cheap. |
 | Streamlit | Next.js | Three tabs in one file; the demo matters more than the frontend. |
+| Chart built by the app from `tool_results` | A chart agent/node | Charts are presentation, not reasoning. The graph stays deterministic and the CLI stays text-only. |
+| Prompt rules + a small post-formatter | Let the model format freely | LaTeX display blocks, thousands separators, colours, the assumption badge, and the short-forms list come out consistent without another LLM call. |
 | Tools return `{ok, data|error}` | Raise exceptions | The graph branches on failure instead of crashing. |
 
 Persistence was tested for real: turn 1 runs, the process exits, a **new

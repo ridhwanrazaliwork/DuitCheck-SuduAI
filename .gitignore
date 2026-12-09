@@ -17,7 +17,8 @@ data/*.sqlite
 data/*.sqlite-*
 
 # streamlit
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 *.log
 
 # local agent tooling

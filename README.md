@@ -28,6 +28,16 @@ The third deliberately triggers a 404, which the graph retries with a fallback.
   gold/FD context.
 - **Real sources** - the code appends the Sources block, so citations are never
   invented by the model.
+- **Readable brief** - headline figures are bold with thousands separators, the
+  CAGR or loan formula renders as a LaTeX display block, a pp gap is coloured
+  green/red, and an assumption becomes an `ASSUMPTION` badge. Section 5 is a
+  plain-language ELI5, followed by a short-forms list for abbreviations the
+  answer actually used (FD, CAGR, pp, one_oz, BNM, RM).
+- **Chart with the answer** - the app plots the numbers the graph already
+  returned (gold vs FD, instalment, CPI, household split) inside the chat
+  bubble. Presentation only: the graph and CLI stay text-only.
+- **Guided topics** - a "What can I ask?" guide covers the six supported areas,
+  with six one-click example questions.
 - **Graceful failure** - a bad dataset id 404s, the graph retries with a
   fallback, then reports honestly if it still fails.
 
@@ -107,8 +117,11 @@ Streamlit demo:
 python3 -m streamlit run app.py
 ```
 
-Three tabs: **Chat** (plan + answer), **Dashboard** (the same data, charted),
-**Trace** (tools, latency, errors, sources, checkpoint stats).
+Three tabs: **Chat** (plan + answer + a chart), **Dashboard** (the same data,
+charted), **Trace** (tools, latency, errors, sources, checkpoint stats).
+
+The look is set in `.streamlit/config.toml` (a parchment/forest/gold "Hyrule"
+theme with light and dark variants); no custom CSS.
 
 Notebooks (already executed, outputs included):
 

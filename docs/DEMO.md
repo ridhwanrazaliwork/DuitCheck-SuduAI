@@ -13,9 +13,9 @@ Target length: **3 minutes**. One thread, three turns, then the two data tabs.
 
 | Time | Do | Say / point at |
 | :--- | :--- | :--- |
-| 0:00 | Show the Chat tab | "DuitCheck answers Malaysian personal-finance questions from BNM and data.gov.my, with sources." |
+| 0:00 | Show the Chat tab | "DuitCheck answers Malaysian personal-finance questions from BNM and data.gov.my, with sources." Open "What can I ask?" to show the six supported areas. |
 | 0:15 | Click the gold-vs-FD chip | "It plans first: fetch two datasets, then compute." |
-| 0:35 | Let the answer render | Point at **11.36% CAGR**, **2.17% FD**, **+9.19 pp**, and the **5. ELI5** summary. Open "How this answer was produced". |
+| 0:35 | Let the answer render | Point at the **bold** figures, the **LaTeX** CAGR block, the green **9.19 pp** gap, the small **Annual return** chart, the **Short forms** list, and the **ELI5** summary. Open "How this answer was produced". |
 | 1:00 | Ask: `What if I only held the gold for 2 years?` | "No gold or amount in this question, but it remembers the thread." Point at **16.34%** and the 2024–2026 date range. |
 | 1:30 | Ask: `Try the BNM dataset base_rate and tell me the base rate.` | "Here I deliberately ask for a dataset id that 404s." |
 | 1:50 | Answer renders | Point at **3.46%** and the note that the direct fetch failed. |

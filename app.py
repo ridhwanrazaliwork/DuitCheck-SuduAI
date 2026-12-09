@@ -29,6 +29,17 @@ TOPICS = [
     "What is the monthly instalment for a RM500,000 house loan over 30 years?",
     "What is the latest CPI inflation rate?",
     "How is household debt split between housing, cars and credit cards?",
+    "What is the difference between the OPR and the base rate?",
+    "What happens to that loan if the rate rises by 0.25%?",
+]
+
+TOPIC_GROUPS = [
+    ("Rates", "OPR, base rate, BLR, fixed deposits, savings"),
+    ("Loans", "instalments, affordability, what a rate bump costs"),
+    ("Gold", "Kijang Emas prices, returns, gold vs fixed deposit"),
+    ("Inflation", "CPI headline rate and how it is measured"),
+    ("Household debt", "loans by purpose: housing, cars, cards"),
+    ("Concepts", "what a term means and how the numbers fit together"),
 ]
 
 
@@ -87,6 +98,123 @@ def load_cpi():
 
 
 # --------------------------------------------------------------------------- #
+# chart in the chat bubble (presentation only, no graph changes)
+# --------------------------------------------------------------------------- #
+def _latest_rates(rows):
+    latest = {}
+    for r in rows:
+        if r.get("institution") != "commercial_banks" or not r.get("rate"):
+            continue
+        if r["rate"] not in latest or r.get("date", "") > latest[r["rate"]].get("date", ""):
+            latest[r["rate"]] = r
+    return latest
+
+
+def build_chart(out):
+    """Build one small chart from what the graph already returned."""
+    comp = out.get("computation") or {}
+    kind = comp.get("type")
+    try:
+        if kind == "loan":
+            loan = comp["loan"]
+            bump = loan.get("rate_bump_pct", 0.25)
+            df = pd.DataFrame({
+                "case": [
+                    f"Now ({loan['annual_rate_pct']:.2f}%)",
+                    f"+{bump}% ({loan['bumped_rate_pct']:.2f}%)",
+                ],
+                "monthly": [loan["monthly_rm"], loan["bumped_monthly_rm"]],
+            })
+            fig = px.bar(df, x="case", y="monthly", text="monthly",
+                         title="Monthly instalment (RM)")
+            fig.update_traces(texttemplate="RM%{text:,.0f}", textposition="outside")
+            fig.update_layout(yaxis_title="RM / month", xaxis_title=None, height=300,
+                              margin=dict(l=10, r=10, t=40, b=10))
+            return fig
+
+        if kind == "gold":
+            gold = comp["gold"]
+            if comp.get("fd"):
+                df = pd.DataFrame({
+                    "label": ["Gold (CAGR)", "12-month FD"],
+                    "pct": [gold["cagr_pct"], comp["fd"]["value_pct"]],
+                })
+                fig = px.bar(df, x="label", y="pct", text="pct",
+                             title="Annual return (%, per year)")
+                fig.update_traces(texttemplate="%{text:.2f}%", textposition="outside")
+                fig.update_layout(yaxis_title="% per year", xaxis_title=None, height=300,
+                                  margin=dict(l=10, r=10, t=40, b=10))
+                return fig
+            df = pd.DataFrame({
+                "label": [gold["start_date"], gold["end_date"]],
+                "RM": [gold["start_value"], gold["end_value"]],
+            })
+            fig = px.bar(df, x="label", y="RM", text="RM",
+                         title=f"Kijang Emas 1 oz, {gold['years']:.1f} years (RM)")
+            fig.update_traces(texttemplate="RM%{text:,.0f}", textposition="outside")
+            fig.update_layout(yaxis_title="RM per oz", xaxis_title=None, height=300,
+                              margin=dict(l=10, r=10, t=40, b=10))
+            return fig
+
+        if kind == "composition":
+            parts = comp.get("parts") or []
+            if not parts:
+                return None
+            df = pd.DataFrame(parts[:6])
+            df["RM bn"] = df["outstanding_rm"] / 1e9
+            fig = px.bar(df, x="RM bn", y="purpose", orientation="h", text="RM bn",
+                         title=f"Household loans by purpose ({comp.get('date', '')})")
+            fig.update_traces(texttemplate="RM%{text:,.0f} bn", textposition="outside")
+            fig.update_layout(xaxis_title="RM billion", yaxis_title=None, height=320,
+                              margin=dict(l=10, r=10, t=40, b=10))
+            return fig
+
+        if kind == "cpi":
+            rows = next(
+                (r.get("data", {}).get("rows", []) for r in out.get("tool_results", [])
+                 if r.get("tool") == "get_prices" and r.get("ok")),
+                [],
+            )
+            df = pd.DataFrame(rows)
+            if df.empty or "index" not in df:
+                return None
+            df["index"] = pd.to_numeric(df["index"], errors="coerce")
+            df["date"] = pd.to_datetime(df["date"])
+            df = df.dropna(subset=["index"]).sort_values("date")
+            df["yoy"] = df["index"].pct_change(12) * 100
+            df = df.dropna(subset=["yoy"]).tail(60)
+            fig = px.line(df, x="date", y="yoy",
+                          title="CPI inflation (% YoY, last 5 years)")
+            fig.update_layout(yaxis_title="% YoY", xaxis_title=None, height=300,
+                              margin=dict(l=10, r=10, t=40, b=10))
+            return fig
+
+        # rate_lookup / everything else: chart the latest retail rates
+        rows = next(
+            (r.get("data", {}).get("rows", []) for r in out.get("tool_results", [])
+             if r.get("tool") == "get_bnm_dataset" and r.get("ok")
+             and r.get("data", {}).get("dataset_id") == "interest_rates_monthly"),
+            [],
+        )
+        latest = _latest_rates(rows)
+        wanted = ["base_rate", "base_lending_rate", "average_lending_rate",
+                  "fixed_deposit_12m", "savings_deposit"]
+        picked = [{"rate": k, "value": float(latest[k]["value"])}
+                  for k in wanted if k in latest]
+        if len(picked) < 2:
+            return None
+        df = pd.DataFrame(picked)
+        fig = px.bar(df, x="rate", y="value", text="value",
+                     title="Latest retail rates (%, commercial banks)")
+        fig.update_traces(texttemplate="%{text:.2f}%", textposition="outside")
+        fig.update_layout(yaxis_title="%", xaxis_title=None, height=300,
+                          margin=dict(l=10, r=10, t=40, b=10))
+        return fig
+    except Exception:  # noqa: BLE001 - a chart must never break the answer
+        return None
+
+
+# --------------------------------------------------------------------------- #
 # session
 # --------------------------------------------------------------------------- #
 if "thread_id" not in st.session_state:
@@ -98,9 +226,13 @@ if "last" not in st.session_state:
 
 
 def run_turn(question):
-    st.session_state.history.append(("user", question))
+    st.session_state.history.append({"role": "user", "text": question})
     out = ask(get_graph(), question, thread_id=st.session_state.thread_id)
-    st.session_state.history.append(("assistant", out["answer"]))
+    st.session_state.history.append({
+        "role": "assistant",
+        "text": out["answer"],
+        "chart": build_chart(out),
+    })
     st.session_state.last = out
 
 
@@ -134,6 +266,11 @@ with chat_tab:
     st.subheader("Ask a research question")
     st.caption("Pick a topic or type your own. The agent shows its plan first.")
 
+    with st.expander("What can I ask?"):
+        st.caption("The agent is strongest on these six areas, all from BNM and data.gov.my.")
+        for group, detail in TOPIC_GROUPS:
+            st.markdown(f"**{group}** — {detail}")
+
     cols = st.columns(2)
     for i, topic in enumerate(TOPICS):
         if cols[i % 2].button(topic, key=f"chip{i}", width="stretch"):
@@ -146,9 +283,19 @@ with chat_tab:
             run_turn(q)
         st.rerun()
 
-    for role, text in st.session_state.history:
+    for msg in st.session_state.history:
+        if isinstance(msg, tuple):  # older sessions / AppTest replay
+            role, text, chart = msg[0], msg[1], None
+        else:
+            role, text, chart = msg.get("role"), msg.get("text"), msg.get("chart")
         with st.chat_message(role):
             st.markdown(text)
+            if chart is not None:
+                st.plotly_chart(
+                    chart,
+                    width="stretch",
+                    alt="Chart summarising the main figures in this answer",
+                )
 
     question = st.chat_input("Ask about OPR, loans, gold, inflation, household debt...")
     if question:
