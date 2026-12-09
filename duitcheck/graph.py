@@ -8,7 +8,7 @@ Nodes (4)
     planner     LLM turns the question into intent + tool calls + params
     fetch_data  runs the data/retrieval tools (never raises)
     calculate   deterministic maths (loan instalment, CAGR, shares)
-    respond     LLM writes a 4-part brief; code appends real sources
+    respond     LLM writes a 5-part brief; code appends real sources
 
 Conditional edges (3)
     route_after_planner   fetch_data | calculate | respond
@@ -93,12 +93,13 @@ Return JSON matching the schema. Do not write the final answer.
 """
 
 RESPOND_SYSTEM = """You are DuitCheck, a Malaysian personal-finance research assistant.
-Write a short brief with exactly these four numbered headings, in order:
+Write a short brief with exactly these five numbered headings, in order:
 
 1. Question
 2. What the data says
 3. Computation
 4. Trade-off / caveat
+5. ELI5
 
 Put each heading on its own line, followed by a blank line, then the content.
 Do NOT repeat or paraphrase these instructions; the headings above are all the
@@ -112,7 +113,9 @@ Rules:
 - If no calculation was run, write "No computation needed." under heading 3.
 - If a tool failed, say so plainly and do not pretend the data exists.
 - Label any ASSUMPTION explicitly under heading 4.
-- Keep it under 200 words. No sources section (the code appends it).
+- Under heading 5, explain the answer to a smart 12-year-old in 2-3 short
+  sentences: plain words, no jargon, no new numbers or facts.
+- Keep the whole brief under 240 words. No sources section (the code appends it).
 """
 
 
@@ -555,6 +558,7 @@ BRIEF_HEADINGS = [
     "2. What the data says",
     "3. Computation",
     "4. Trade-off / caveat",
+    "5. ELI5",
 ]
 
 
@@ -605,7 +609,7 @@ def respond(state):
     )
 
     sources = _collect_sources(state)
-    answer = f"{body}\n\n**5. Sources**\n{_format_sources(sources)}"
+    answer = f"{body}\n\n**Sources**\n{_format_sources(sources)}"
 
     return {
         "answer": answer,

@@ -9,7 +9,8 @@ Bank Negara Malaysia (BNM) Open Data and data.gov.my.
 
 Scope is deliberately narrow: personal finance, Malaysian data, cited answers.
 It is not a licensed adviser and does not predict rates. The output is a short
-brief: question, what the data says, the computation, the trade-off, sources.
+brief: question, what the data says, the computation, the trade-off, an ELI5
+summary, and sources.
 
 ## 2. Architecture
 

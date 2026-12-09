@@ -20,6 +20,8 @@ The third deliberately triggers a 404, which the graph retries with a fallback.
 ## What it does
 
 - **Research topic in, brief out** - planner -> fetch -> calculate -> respond.
+  The brief is five sections: question, data, computation, caveat, and an ELI5
+  summary in plain language.
 - **6 tools** over keyless public data: BNM CSV, data.gov.my prices, a loan
   calculator, CAGR, a page reader, and BM25 retrieval over local notes.
 - **State across turns** - "what if I only held it 2 years?" reuses the previous
@@ -173,7 +175,7 @@ the real 3.46% and says the direct fetch failed.
 | research topic in | Chat input / `duitcheck.graph` CLI |
 | >= 2 tools | 6 tools in `duitcheck/tools.py` |
 | conversation state across turns | `messages` + `params` on one thread |
-| sources | appended `5. Sources` block |
+| sources | appended `Sources` block |
 | LangGraph >= 3 nodes | 4 nodes |
 | conditional edges | 3 (`route_after_*`) |
 | state | `DuitState` TypedDict |
