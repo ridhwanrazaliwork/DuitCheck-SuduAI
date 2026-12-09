@@ -88,6 +88,8 @@ Rules:
 - steps: 3-5 short bullets. Describe only what the graph actually does: fetch these
   datasets, then run ONE deterministic calculation (loan / CAGR / CPI YoY / shares)
   on the requested period. Do not promise rolling windows or multiple scenarios.
+- "Today", "now" and "latest" mean the newest published row: name that row's date
+  and do not imply the data is current to today.
 
 Return JSON matching the schema. Do not write the final answer.
 """
@@ -136,6 +138,8 @@ Rules:
   more than 3 sentences, use 3-4 short bullets instead.
 - Do not add a short-forms or sources section; the code appends both.
 - If a tool failed, say so plainly and do not pretend the data exists.
+- "Today", "now" and "latest" mean the newest row in the evidence: state its
+  date and do not imply the data is current to today.
 - Keep the whole brief under 240 words.
 """
 
@@ -150,6 +154,30 @@ def _history(state, n=6):
         content = getattr(m, "content", None) or str(m)
         out.append(f"{role}: {str(content)[:300]}")
     return "\n".join(out)
+
+
+def _today_line():
+    """Give the model a clock; its training data ends long before today."""
+    return f"Today is {date.today().isoformat()}."
+
+
+DATE_QUESTION = re.compile(
+    r"\b(?:what(?:'s| is)?(?: the)? (?:date|day)(?: today)?"
+    r"|what day is (?:it|today)"
+    r"|today'?s date"
+    r"|current date"
+    r"|tarikh (?:hari ini|sekarang)|hari ini tarikh)",
+    re.IGNORECASE,
+)
+
+
+def _asks_date(question):
+    return bool(DATE_QUESTION.search(question or ""))
+
+
+def _spoken_date():
+    d = date.today()
+    return f"{d:%A}, {d.day} {d:%B %Y}"
 
 
 def _rows_from(state, tool_name, dataset_id=None):
@@ -240,7 +268,7 @@ def planner(state):
     )
     # function_calling (not strict json_schema) because `args` is a free-form dict
     out = llm.with_structured_output(PlannerOutput, method="function_calling").invoke(
-        [("system", PLANNER_SYSTEM), ("user", user)]
+        [("system", _today_line() + "\n" + PLANNER_SYSTEM), ("user", user)]
     )
     return {
         "intent": out.intent,
@@ -766,6 +794,9 @@ def _format_sources(sources):
 def respond(state):
     # Off-topic: answer without spending an LLM call or inventing sources.
     if state.get("intent") == "unknown" and not state.get("tool_results"):
+        if _asks_date(state.get("question", "")):
+            msg = f"Today is {_spoken_date()}."
+            return {"answer": msg, "sources": [], "messages": [("ai", msg)]}
         msg = (
             "I'm DuitCheck - I answer Malaysian personal-finance questions using BNM and "
             "data.gov.my. Try asking about OPR or base rates, a loan instalment, gold vs a "
@@ -777,7 +808,7 @@ def respond(state):
     evidence = _evidence(state)
     user = f"Question: {state['question']}\n\nEvidence:\n{evidence}"
     body = _format_brief(
-        llm.invoke([("system", RESPOND_SYSTEM), ("user", user)]).content.strip()
+        llm.invoke([("system", _today_line() + "\n" + RESPOND_SYSTEM), ("user", user)]).content.strip()
     )
 
     sources = _collect_sources(state)

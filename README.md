@@ -26,6 +26,10 @@ The third deliberately triggers a 404, which the graph retries with a fallback.
   calculator, CAGR, a page reader, and BM25 retrieval over local notes.
 - **State across turns** - "what if I only held it 2 years?" reuses the previous
   gold/FD context.
+- **A real clock** - the current date is injected into the prompt on every turn,
+  so "today" resolves to the newest published row and names its date; a bare
+  date question is answered deterministically from code, not the model's
+  training cutoff.
 - **Real sources** - the code appends the Sources block, so citations are never
   invented by the model.
 - **Readable brief** - headline figures are bold with thousands separators, the

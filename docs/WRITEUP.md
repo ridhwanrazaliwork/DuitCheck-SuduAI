@@ -52,6 +52,7 @@ owns all arithmetic, so the model can never invent an instalment or a CAGR.
 | Streamlit | Next.js | Three tabs in one file; the demo matters more than the frontend. |
 | Chart built by the app from `tool_results` | A chart agent/node | Charts are presentation, not reasoning. The graph stays deterministic and the CLI stays text-only. |
 | Prompt rules + a small post-formatter | Let the model format freely | LaTeX display blocks, thousands separators, colours, the assumption badge, and the short-forms list come out consistent without another LLM call. |
+| Inject `date.today()` into the prompt | Trust the model's training date | The model has a cutoff, not a clock. "Today" then resolves to the newest published row, and a bare date question is answered from code. |
 | Tools return `{ok, data|error}` | Raise exceptions | The graph branches on failure instead of crashing. |
 
 Persistence was tested for real: turn 1 runs, the process exits, a **new
