@@ -122,7 +122,9 @@ with st.sidebar:
         " · data is keyless · answers cite the dataset"
     )
 
-chat_tab, dash_tab, trace_tab = st.tabs(["Chat", "Dashboard", "Trace"])
+chat_tab, dash_tab, trace_tab = st.tabs(
+    ["Chat", "Dashboard", "Trace"], on_change="rerun", key="main_tabs"
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -166,7 +168,7 @@ with chat_tab:
 # --------------------------------------------------------------------------- #
 # Dashboard
 # --------------------------------------------------------------------------- #
-with dash_tab:
+def render_dashboard():
     st.subheader("The same public data, charted")
 
     rates = load_rates()
@@ -175,12 +177,41 @@ with dash_tab:
     loans = load_loans()
     cpi = load_cpi()
 
+    latest_rate = (
+        rates[rates["institution"] == "commercial_banks"]
+        .sort_values("date")
+        .groupby("rate")
+        .tail(1)
+        .set_index("rate")["value"]
+    )
+
+    def rate_text(name):
+        v = latest_rate.get(name)
+        return f"{v:.2f}%" if pd.notna(v) else "n/a"
+
+    with st.grid(5, gap="small"):
+        st.metric("OPR", f"{opr.iloc[-1]['opr']:.2f}%", border=True, height="stretch")
+        st.metric("Base rate", rate_text("base_rate"), border=True, height="stretch")
+        st.metric("12-month FD", rate_text("fixed_deposit_12m"), border=True, height="stretch")
+        st.metric(
+            "Kijang Emas 1 oz",
+            f"RM{gold.iloc[-1]['selling']:,.0f}",
+            border=True,
+            height="stretch",
+        )
+        cpi_yoy = cpi["index"].pct_change(12).mul(100).dropna()
+        st.metric("CPI YoY", f"{cpi_yoy.iloc[-1]:.2f}%", border=True, height="stretch")
+
     c1, c2 = st.columns(2)
 
     with c1:
         fig = px.line(opr, x="date", y="opr", title="Overnight Policy Rate (%)")
         fig.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            fig,
+            width="stretch",
+            alt="Overnight policy rate over time, around 2.75% at the latest reading",
+        )
 
     with c2:
         cb = rates[rates["institution"] == "commercial_banks"].copy()
@@ -201,14 +232,22 @@ with dash_tab:
             text="value",
         )
         fig.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            fig,
+            width="stretch",
+            alt="Latest retail rates at commercial banks, base lending rate highest",
+        )
 
     c3, c4 = st.columns(2)
 
     with c3:
         fig = px.line(gold, x="date", y="selling", title="Kijang Emas 1 oz (RM, selling)")
         fig.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            fig,
+            width="stretch",
+            alt="Kijang Emas one-ounce selling price, long-term rise to about RM16,700",
+        )
 
     with c4:
         snap = loans[
@@ -224,14 +263,22 @@ with dash_tab:
             title=f"Household loans by purpose (RM bn, {latest_date:%b %Y})",
         )
         fig.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            fig,
+            width="stretch",
+            alt="Household loans by purpose, residential property by far the largest",
+        )
 
     cpi = cpi.copy()
     cpi["yoy"] = cpi["index"].pct_change(12) * 100
     cpi = cpi.dropna(subset=["yoy"]).tail(60)
     fig = px.line(cpi, x="date", y="yoy", title="CPI inflation, headline (% YoY)")
     fig.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(
+        fig,
+        width="stretch",
+        alt="Headline CPI inflation year over year, latest near 2%",
+    )
 
     st.caption(
         "Sources: Bank Negara Malaysia Open Data (data.bnm.gov.my) and "
@@ -239,10 +286,17 @@ with dash_tab:
     )
 
 
+with dash_tab:
+    if dash_tab.open:
+        render_dashboard()
+    else:
+        st.caption("Open this tab to load the charts.")
+
+
 # --------------------------------------------------------------------------- #
 # Trace
 # --------------------------------------------------------------------------- #
-with trace_tab:
+def render_trace():
     st.subheader("What the last run did")
     last = st.session_state.last
     if not last:
@@ -264,7 +318,12 @@ with trace_tab:
                 "error": r.get("error") or "",
             })
         if rows:
-            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+            st.dataframe(
+                pd.DataFrame(rows),
+                width="stretch",
+                hide_index=True,
+                alt="Last run's tool calls with latency, cache status and errors",
+            )
 
         if last.get("errors"):
             st.warning("Errors (handled):\n\n- " + "\n- ".join(last["errors"]))
@@ -297,3 +356,10 @@ with trace_tab:
                 st.code(f"{rec.get('ts')}  {rec.get('tool')}  {rec.get('error')[:160]}")
             except json.JSONDecodeError:
                 st.code(line)
+
+
+with trace_tab:
+    if trace_tab.open:
+        render_trace()
+    else:
+        st.caption("Ask a question, then open this tab to inspect the run.")

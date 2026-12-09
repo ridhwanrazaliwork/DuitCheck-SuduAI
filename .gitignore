@@ -20,5 +20,8 @@ data/*.sqlite-*
 .streamlit/
 *.log
 
+# local agent tooling
+.agents/
+
 # os
 .DS_Store
