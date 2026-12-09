@@ -66,6 +66,9 @@ only the standard library.
 
 ## Setup
 
+No environment is committed. Install the dependencies yourself from
+`requirements.txt` (plain `pip`, or `uv pip install --system` if you have uv).
+
 ```bash
 cd sudu_ai
 python3 -m pip install -r requirements.txt
