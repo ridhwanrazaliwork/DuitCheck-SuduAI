@@ -8,7 +8,7 @@ Nodes (4)
     planner     LLM turns the question into intent + tool calls + params
     fetch_data  runs the data/retrieval tools (never raises)
     calculate   deterministic maths (loan instalment, CAGR, shares)
-    respond     LLM writes a 5-part brief; code appends real sources
+    respond     LLM writes a 5-part brief; code appends short forms + sources
 
 Conditional edges (3)
     route_after_planner   fetch_data | calculate | respond
@@ -92,7 +92,7 @@ Rules:
 Return JSON matching the schema. Do not write the final answer.
 """
 
-RESPOND_SYSTEM = """You are DuitCheck, a Malaysian personal-finance research assistant.
+RESPOND_SYSTEM = r"""You are DuitCheck, a Malaysian personal-finance research assistant.
 Write a short brief with exactly these five numbered headings, in order:
 
 1. Question
@@ -109,13 +109,34 @@ Rules:
 - Restate the question in one line under heading 1.
 - Use ONLY numbers present in the evidence. Never invent or round a number into a different one.
 - Include units with every number: %, pp, RM, or years.
-- Name the dataset and its as-of date next to each figure.
-- If no calculation was run, write "No computation needed." under heading 3.
+- Bold the headline figures, for example **11.36%** or **RM16,698**.
+- Heading 2: facts only, at most 4 bullets, one fact and one citation per
+  bullet. Do not repeat the maths here.
+- In a comparison, state the gap in percentage points, for example 9.19 pp.
+- Heading 3: maths only. If a calculation was run, put the formula in a
+  display block on its own paragraph, with a blank line before and after:
+
+  $$
+  \begin{aligned}
+  CAGR &= \left(\frac{V_{end}}{V_{start}}\right)^{1/n} - 1 \\
+       &= 11.36\%
+  \end{aligned}
+  $$
+
+  Use \frac (never \dfrac), and \mathrm{RM} if a currency label is needed.
+  Keep the block to at most two aligned lines: the formula, then the result.
+  Do not typeset the full numeric substitution; put those numbers in a short
+  plain-text line if needed.
+  Put dataset citations on an italic line after the maths, not inside LaTeX.
+  If no calculation was run, write "No computation needed."
+- Heading 4: at most 2 sentences, then one line starting with
+  :orange-badge[ASSUMPTION] if an assumption was made.
+- Heading 5: explain the answer to a smart 12-year-old in 2-3 short sentences:
+  plain words, no jargon, no new numbers or facts. If the explanation needs
+  more than 3 sentences, use 3-4 short bullets instead.
+- Do not add a short-forms or sources section; the code appends both.
 - If a tool failed, say so plainly and do not pretend the data exists.
-- Label any ASSUMPTION explicitly under heading 4.
-- Under heading 5, explain the answer to a smart 12-year-old in 2-3 short
-  sentences: plain words, no jargon, no new numbers or facts.
-- Keep the whole brief under 240 words. No sources section (the code appends it).
+- Keep the whole brief under 240 words.
 """
 
 
@@ -255,6 +276,11 @@ def _normalise_args(name, args):
             if alias in args:
                 args["dataset"] = args.pop(alias)
                 break
+    # the planner occasionally wraps a single id in a list; unwrap it so
+    # dataset lookups and fallbacks stay hashable / string-based
+    for key in ("dataset_id", "dataset"):
+        if isinstance(args.get(key), (list, tuple)):
+            args[key] = args[key][0] if args[key] else None
     # drop anything the tool does not accept (e.g. a planner field leaking in)
     from .tools import TOOL_REGISTRY
 
@@ -284,7 +310,9 @@ def _ensure_datasets(state, results):
     have = {
         r.get("data", {}).get("dataset_id")
         for r in results
-        if r.get("tool") == "get_bnm_dataset" and r.get("ok")
+        if r.get("tool") == "get_bnm_dataset"
+        and r.get("ok")
+        and isinstance(r.get("data", {}).get("dataset_id"), str)
     }
     need = list(REQUIRED_DATASETS.get(intent, []))
     if intent == "rate_lookup" and not any(r.get("ok") for r in results):
@@ -323,7 +351,7 @@ def fetch_data(state):
         # on a retry, swap a 404-prone dataset id for its fallback
         if retry > 0 and name == "get_bnm_dataset":
             ds = args.get("dataset_id")
-            if ds in DATASET_FALLBACK:
+            if isinstance(ds, str) and ds in DATASET_FALLBACK:
                 args["dataset_id"] = DATASET_FALLBACK[ds]
 
         res = call_tool(name, **args)
@@ -562,14 +590,158 @@ BRIEF_HEADINGS = [
 ]
 
 
+MATH_SPAN = re.compile(r"(\$\$.*?\$\$|\$[^$\n]+\$)", re.S)
+
+
+def _map_outside_math(text, fn):
+    """Apply `fn` to plain text only; leave $...$ and $$...$$ untouched."""
+    parts = MATH_SPAN.split(text)
+    for i in range(0, len(parts), 2):
+        parts[i] = fn(parts[i])
+    return "".join(parts)
+
+
+def _tidy_numbers(text):
+    """Thousands separators for RM, and at most 2 decimals for percentages."""
+
+    def _tidy(segment):
+        segment = re.sub(
+            r"RM(\d{4,})(?!\d)(?!,\d{3})",
+            lambda m: f"RM{int(m.group(1)):,}",
+            segment,
+        )
+        segment = re.sub(r"RM([\d,]+)\.0+\b", r"RM\1", segment)
+        return re.sub(
+            r"(\d[\d,]*\.\d{2,})%",
+            lambda m: f"{float(m.group(1).replace(',', '')):,.2f}%",
+            segment,
+        )
+
+    return _map_outside_math(text, _tidy)
+
+
+def _decorate(text):
+    """Colour a pp difference and turn ASSUMPTION: into a badge."""
+
+    def _deco(segment):
+        if ":orange-badge[ASSUMPTION]" not in segment:
+            segment = re.sub(r"ASSUMPTIONS?:", ":orange-badge[ASSUMPTION]:", segment)
+        if ":green[" not in segment and ":red[" not in segment:
+            def _paint(v):
+                colour = "red" if v.startswith("-") else "green"
+                return f":{colour}[**{v}**]"
+
+            # consume an existing **bold** wrapper so we do not nest the markers
+            segment = re.sub(
+                r"\*\*([+-]?\d[\d,]*\.\d+ pp)\*\*|([+-]?\d[\d,]*\.\d+ pp)(?!\w)",
+                lambda m: _paint(m.group(1) or m.group(2)),
+                segment,
+            )
+        return segment
+
+    return _map_outside_math(text, _deco)
+
+
+def _promote_math(text):
+    """Turn a lone long inline formula in section 3 into a display block."""
+    head = re.search(r"(?m)^3\. Computation[ \t]*$", text)
+    if not head:
+        return text
+    tail = re.search(r"(?m)^4\. Trade-off / caveat[ \t]*$", text)
+    stop = tail.start() if tail else len(text)
+    section = text[head.end():stop]
+
+    def _line(line):
+        stripped = line.strip()
+        if not stripped or "$$" in stripped or stripped.count("$") != 2:
+            return line
+        m = re.fullmatch(r"[-*]\s*(?:[^$]{0,40}?=\s*)?\$([^$]+)\$(.*)", stripped)
+        if not m:
+            return line
+        inner, rest = m.group(1).strip(), m.group(2).strip()
+        if len(inner) < 24 or "=" not in inner:
+            return line
+        out = f"\n$$\n{inner}\n$$"
+        if rest and re.search(r"[A-Za-z]", rest):
+            out += f"\n\n_{rest}_"
+        return out
+
+    section = "\n".join(_line(line) for line in section.splitlines()) + "\n\n"
+    return text[:head.end()] + section + text[stop:]
+
+
+def _space_display_math(text):
+    """Give every $$...$$ block its own paragraph."""
+    text = re.sub(
+        r"\n*(\$\$.*?\$\$)\n*",
+        lambda m: "\n\n" + m.group(1).strip() + "\n\n",
+        text,
+        flags=re.S,
+    )
+    return text
+
+
+def _eli5_style(text):
+    """Keep ELI5 as sentences when short; split long ones into bullets."""
+    head = re.search(r"(?m)^5\. ELI5[ \t]*$", text)
+    if not head:
+        return text
+    body = text[head.end():].strip()
+    if not body or re.match(r"^[-*]\s", body):
+        return text
+    sentences = [
+        s.strip()
+        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", body)
+        if s.strip()
+    ]
+    if len(sentences) <= 3:
+        return text
+    return text[:head.end()] + "\n\n" + "\n".join(f"- {s}" for s in sentences)
+
+
 def _format_brief(text):
-    """Force each heading onto its own line with a blank line after it."""
+    """Force the heading layout and apply the presentation rules."""
     text = text.strip()
     for heading in BRIEF_HEADINGS:
         h = re.escape(heading)
         text = re.sub(rf"\n*{h}", f"\n\n{heading}", text)      # blank line before
         text = re.sub(rf"{h}[ \t]*\n*", f"{heading}\n\n", text)  # blank line after
+    text = text.replace("\\dfrac", "\\frac").replace("\\tfrac", "\\frac")
+    text = _tidy_numbers(text)
+    text = _decorate(text)
+    text = _promote_math(text)
+    text = _space_display_math(text)
+    # keep an italic citation line clear of the next block
+    text = re.sub(r"(?m)^(_[^\n]+_)[ \t]*\n(?!\n)", r"\1\n\n", text)
+    # give the assumption line its own paragraph
+    text = re.sub(r"(?m)(\S)\n(:orange-badge\[ASSUMPTION\])", r"\1\n\n\2", text)
+    text = _eli5_style(text)
+    text = "\n".join(line.rstrip() for line in text.splitlines())
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+SHORT_FORMS = [
+    ("OPR", r"\bOPR\b", "overnight policy rate"),
+    ("base rate", r"\bbase rates?\b", "the benchmark rate banks price loans from"),
+    ("BLR", r"\bBLR\b", "base lending rate, an older loan benchmark"),
+    ("FD", r"\bFDs?\b", "fixed deposit: money locked in a bank for a set period"),
+    ("CAGR", r"\bCAGR\b", "compound annual growth rate: the average yearly growth"),
+    ("pp", r"\bpp\b", "percentage points: the simple gap between two percentages"),
+    ("CPI", r"\bCPI\b", "consumer price index: the basket used to measure inflation"),
+    ("one_oz", r"one_oz", "one troy ounce of gold, about 31.1 g"),
+    ("Kijang Emas", r"Kijang Emas", "BNM's gold coin series"),
+    ("BNM", r"\bBNM\b", "Bank Negara Malaysia, the central bank"),
+    ("RM", r"\bRM(?=\d)", "ringgit Malaysia"),
+]
+
+
+def _short_forms(text):
+    """Append definitions only for the short forms this answer actually used."""
+    used = [(name, desc) for name, pat, desc in SHORT_FORMS if re.search(pat, text)]
+    if not used:
+        return ""
+    lines = "\n".join(f"- **{name}** - {desc}" for name, desc in used)
+    return f"**Short forms**\n{lines}"
 
 
 def _format_sources(sources):
@@ -609,7 +781,12 @@ def respond(state):
     )
 
     sources = _collect_sources(state)
-    answer = f"{body}\n\n**Sources**\n{_format_sources(sources)}"
+    parts = [body]
+    short = _short_forms(body)
+    if short:
+        parts.append(short)
+    parts.append(f"**Sources**\n{_format_sources(sources)}")
+    answer = "\n\n".join(parts)
 
     return {
         "answer": answer,
