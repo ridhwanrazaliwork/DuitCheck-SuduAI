@@ -1,11 +1,10 @@
 # DuitCheck
 
-A Malaysian personal-finance **research agent**. Give it a topic; it plans, pulls
+A Malaysian personal-finance **research agent**. Give it a topic, it plans, pulls
 official data, does the maths deterministically, and writes a short cited brief.
 Conversation state persists across turns, and a failed dataset fetch is retried
 with a fallback instead of crashing.
 
-Built for the AI-engineer pre-task assignment.
 
 ## Demo
 
@@ -27,7 +26,7 @@ The third deliberately triggers a 404, which the graph retries with a fallback.
 - **State across turns** - "what if I only held it 2 years?" reuses the previous
   gold/FD context.
 - **A real clock** - the current date is injected into the prompt on every turn,
-  so "today" resolves to the newest published row and names its date; a bare
+  so "today" resolves to the newest published row and names its date, a bare
   date question is answered deterministically from code, not the model's
   training cutoff.
 - **Real sources** - the code appends the Sources block, so citations are never
