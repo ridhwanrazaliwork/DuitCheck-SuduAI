@@ -375,7 +375,7 @@ with chat_tab:
         if ran:
             st.rerun()
 
-    for msg in st.session_state.history:
+    for i, msg in enumerate(st.session_state.history):
         if isinstance(msg, tuple):  # older sessions / AppTest replay
             role, text, chart = msg[0], msg[1], None
         else:
@@ -387,6 +387,7 @@ with chat_tab:
                     chart,
                     width="stretch",
                     alt="Chart summarising the main figures in this answer",
+                    key=f"chart_{i}",
                 )
 
     question = st.chat_input(
