@@ -8,7 +8,16 @@ with a fallback instead of crashing.
 
 ## Demo
 
-## Click this link: https://duitcheck.streamlit.app/
+**Live demo:** https://duitcheck.streamlit.app/
+
+Video: _link TBD_. `docs/DEMO.md` has the shot list and `docs/DEMO_PARTS.md` has the
+same demo split into 8 short clips for easier editing. Three turns in one thread:
+
+1. `Compare the annualised return of Kijang Emas gold over its full available history with the latest 12-month fixed deposit rate.`
+2. `What if I only held the gold for 2 years?`
+3. `Try the BNM dataset base_rate and tell me the base rate.`
+
+The third deliberately triggers a 404, which the graph retries with a fallback.
 
 ## What it does
 
@@ -107,7 +116,7 @@ It should print `OK - endpoint, key and deployment all work.`
 CLI (one question):
 
 ```bash
-python3 -m duitcheck.graph "Compare gold returns with a 12-month fixed deposit."
+python3 -m duitcheck.graph "What is the latest CPI inflation rate?"
 ```
 
 Streamlit demo:

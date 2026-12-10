@@ -26,12 +26,12 @@ from duitcheck.tools import get_bnm_dataset, get_prices
 st.set_page_config(page_title="DuitCheck", page_icon="🇲🇾", layout="wide")
 
 TOPICS = [
-    "Compare gold returns with a 12-month fixed deposit.",
-    "What is the monthly instalment for a RM500,000 house loan over 30 years?",
+    "Compare the annualised return of Kijang Emas gold over its full available history with the latest 12-month fixed deposit rate.",
+    "What is the monthly instalment for a RM500,000, 30-year housing loan at today's rates?",
     "What is the latest CPI inflation rate?",
-    "How is household debt split between housing, cars and credit cards?",
+    "How is household debt split between housing, cars and credit cards, according to the latest BNM data?",
     "What is the difference between the OPR and the base rate?",
-    "What happens to that loan if the rate rises by 0.25%?",
+    "How much does the monthly instalment on a RM500,000, 30-year housing loan increase if the rate rises by 0.25%?",
 ]
 
 TOPIC_GROUPS = [

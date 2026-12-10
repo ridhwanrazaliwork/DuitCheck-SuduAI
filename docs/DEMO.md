@@ -2,6 +2,9 @@
 
 Target length: **3 minutes**. One thread, three turns, then the two data tabs.
 
+For a part-by-part recording guide (8 short clips, easier to edit in Canva),
+see `docs/DEMO_PARTS.md`.
+
 ## Before you record
 
 - App running: `python3 -m streamlit run app.py` → `http://127.0.0.1:8501`
@@ -25,7 +28,7 @@ Target length: **3 minutes**. One thread, three turns, then the two data tabs.
 
 ## Exact prompts
 
-1. `Compare gold returns with a 12-month fixed deposit.`
+1. `Compare the annualised return of Kijang Emas gold over its full available history with the latest 12-month fixed deposit rate.`
 2. `What if I only held the gold for 2 years?`
 3. `Try the BNM dataset base_rate and tell me the base rate.`
 
@@ -41,4 +44,4 @@ Target length: **3 minutes**. One thread, three turns, then the two data tabs.
 
 - Upload to YouTube (unlisted) or Google Drive.
 - Add the link to `README.md` under **Demo**.
-- Keep the video under 5 minutes; the three turns are the core.
+- Keep the video under 5 minutes, the three turns are the core.
