@@ -42,6 +42,8 @@ The third deliberately triggers a 404, which the graph retries with a fallback.
   bubble. Presentation only: the graph and CLI stay text-only.
 - **Guided topics** - a "What can I ask?" guide covers the six supported areas,
   with six one-click example questions.
+- **Demo guards** - session and daily question caps, an input limit, and a
+  short retry message on `429`, so a public link cannot quietly burn the key.
 - **Graceful failure** - a bad dataset id 404s, the graph retries with a
   fallback, then reports honestly if it still fails.
 
@@ -136,6 +138,26 @@ python3 -m nbconvert --to notebook --execute --inplace 02_tools.ipynb
 python3 -m nbconvert --to notebook --execute --inplace 03_graph.ipynb
 ```
 
+## Demo limits
+
+Because the app spends a real API key, `app.py` adds four cheap guards. Tune
+them with environment variables (Streamlit Cloud secrets work too); `0` turns a
+cap off.
+
+| Variable | Default | What it does |
+| :--- | :--- | :--- |
+| `DEMO_MAX_TURNS` | `10` | questions per browser session |
+| `DEMO_MAX_DAILY` | `200` | questions per day across all sessions |
+| `DEMO_MAX_CHARS` | `400` | input length cap |
+| `DEMO_COOLDOWN_S` | `2` | seconds between questions |
+
+The session cap lives in `st.session_state`; the daily cap is an atomic SQLite
+counter at `data/usage.sqlite` (gitignored), so extra tabs share it. Both fail
+open if the counter cannot be written - the Azure deployment TPM limit is the
+backstop. Hitting a cap disables the topic chips and chat input and explains
+why. An LLM outage or a `429` becomes a short "model busy" reply instead of a
+traceback.
+
 ## Data
 
 | Source | Dataset | Used for |
@@ -221,4 +243,3 @@ the real 3.46% and says the direct fetch failed.
 - [x] `requirements.txt`, README, write-up (`docs/WRITEUP.md`)
 - [ ] Demo video recorded and linked above
 - [ ] Pushed to GitHub
-# DuitCheck-SuduAI
