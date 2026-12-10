@@ -8,13 +8,7 @@ with a fallback instead of crashing.
 
 ## Demo
 
-Video: _link TBD_ (`docs/DEMO.md` has the shot list). Three turns in one thread:
-
-1. `Compare gold returns with a 12-month fixed deposit.`
-2. `What if I only held the gold for 2 years?`
-3. `Try the BNM dataset base_rate and tell me the base rate.`
-
-The third deliberately triggers a 404, which the graph retries with a fallback.
+## Click this link: https://duitcheck.streamlit.app/
 
 ## What it does
 
